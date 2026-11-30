@@ -52,6 +52,15 @@ describe('parseBlock', () => {
 		expect(transactions[0].postings[0]).toEqual({ account: 'Expenses:Books', units: '20', currency: 'USD' });
 	});
 
+	it('keeps an indented comment line inside its transaction', () => {
+		const { transactions, unparsed } = parseBlock(
+			'2024-01-01 * "Shop" "Milk"\n  ; receipt follows\n  Assets:Cash:CAD  -5 CAD\n  Expenses:Food'
+		);
+		expect(unparsed).toEqual([]);
+		expect(transactions).toHaveLength(1);
+		expect(transactions[0].postings.map((p) => p.account)).toEqual(['Assets:Cash:CAD', 'Expenses:Food']);
+	});
+
 	it('does not treat a semicolon inside quotes as a comment', () => {
 		const { transactions } = parseBlock('2024-01-02 * "A;B" "C"\n  Expenses:X  1 USD');
 		expect(transactions[0]).toMatchObject({ payee: 'A;B', narration: 'C' });

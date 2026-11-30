@@ -42,14 +42,25 @@ interface Entry {
 	lines: string[];
 }
 
-/** Groups body lines into entries. Blank lines and `;` comment lines end an entry without starting one. */
+/**
+ * Groups body lines into entries. Blank lines and column-0 `;` comment lines end an entry without starting one.
+ * An indented `;` comment belongs to the entry above it, as Beancount allows comments inside a transaction.
+ */
 function splitEntries(lines: readonly string[]): Entry[] {
 	const entries: Entry[] = [];
 	let current: Entry | null = null;
 	for (let index = 0; index < lines.length; index += 1) {
 		const line = lines[index].replace(/\r$/, '');
-		if (line.trim() === '' || line.trimStart().startsWith(';')) {
+		if (line.trim() === '') {
 			current = null;
+			continue;
+		}
+		if (line.trimStart().startsWith(';')) {
+			if (current !== null && /^\s/.test(line)) {
+				current.lines.push(line);
+			} else {
+				current = null;
+			}
 			continue;
 		}
 		if (!/^\s/.test(line) || current === null) {
