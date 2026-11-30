@@ -1,0 +1,101 @@
+/* Register table for beancount fenced blocks. */
+
+/* One register: title bar and table, scrolling sideways when the table is wide. */
+.bc-block {
+	overflow-x: auto;
+	margin: 0.5em 0 1em;
+}
+
+/* Title bar: the register's account and currency. */
+.bc-title {
+	display: flex;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 4px 8px;
+	border-radius: 4px 4px 0 0;
+	background: var(--interactive-accent);
+	color: var(--text-on-accent);
+	font-weight: 600;
+}
+
+.bc-title-currency {
+	font-variant-numeric: tabular-nums;
+}
+
+.bc-register {
+	/* Fits the note. Payee and Memo wrap; the block scrolls only when the rest cannot fit. */
+	width: 100%;
+	border-collapse: collapse;
+	font-variant-numeric: tabular-nums;
+	font-size: var(--font-ui-small);
+	margin: 0;
+}
+
+.bc-register th,
+.bc-register td {
+	padding: 2px 8px;
+	border-bottom: 1px solid var(--background-modifier-border);
+	white-space: nowrap;
+}
+
+/* Column sizing. Each column has a bc-col-* class; change these to resize it. */
+.bc-block .bc-register .bc-col-date {
+	white-space: nowrap;
+}
+
+.bc-block .bc-register .bc-col-flag {
+	width: 1ch;
+	padding-left: 4px;
+	padding-right: 4px;
+	text-align: center;
+}
+
+.bc-block .bc-register .bc-col-payee,
+.bc-block .bc-register .bc-col-account,
+.bc-block .bc-register .bc-col-memo {
+	white-space: normal;
+	min-width: 6em;
+}
+
+/* Obsidian gives every table a top margin; none inside a register, so the title bar sits on the headers. */
+.bc-block .bc-register {
+	margin: 0;
+}
+
+/* Explicit backgrounds, with a selector specific enough to beat Obsidian's table
+   styles (which otherwise alternate or fill header cells in some contexts). */
+.bc-block .bc-register thead th {
+	background: color-mix(in srgb, var(--interactive-accent) 18%, var(--background-primary)) !important;
+}
+
+.bc-block .bc-register tbody td {
+	background: transparent !important;
+}
+
+/* Highlight the row under the pointer. */
+.bc-block .bc-register tbody tr:hover td {
+	background: var(--background-modifier-hover) !important;
+}
+
+.bc-register th {
+	text-align: left;
+	font-weight: 600;
+	border-bottom: 2px solid var(--background-modifier-border);
+}
+
+.bc-register .bc-num {
+	text-align: right;
+}
+
+.bc-register tr.bc-txn-start td {
+	border-top: 1px solid var(--background-modifier-border-hover);
+}
+
+.bc-register .bc-empty {
+	color: var(--text-faint);
+}
+
+.bc-register .bc-error {
+	color: var(--text-error);
+	font-style: italic;
+}
