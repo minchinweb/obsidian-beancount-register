@@ -1,0 +1,9 @@
+node_modules/
+main.js
+*.js.map
+data.json
+
+# Test vault: per-user Obsidian state and the copied plugin build
+test-vault/.obsidian/workspace.json
+test-vault/.obsidian/workspace-mobile.json
+test-vault/.obsidian/plugins/

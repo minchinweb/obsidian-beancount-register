@@ -1,0 +1,32 @@
+{
+  "name": "obsidian-beancount-register",
+  "version": "0.1.0",
+  "description": "Display beancount fenced blocks in Obsidian as a register table.",
+  "main": "main.js",
+  "scripts": {
+    "dev": "node esbuild.config.mjs",
+    "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
+    "test": "vitest run",
+    "vault:sync": "node scripts/sync-vault.mjs",
+    "vault": "npm run build && npm run vault:sync"
+  },
+  "keywords": [
+    "obsidian",
+    "beancount"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.43.13",
+    "@types/node": "^20.11.0",
+    "builtin-modules": "^3.3.0",
+    "esbuild": "^0.21.0",
+    "obsidian": "latest",
+    "tslib": "^2.6.0",
+    "typescript": "^5.4.0",
+    "vitest": "^2.0.0"
+  },
+  "dependencies": {
+    "antlr4ng": "3.0.16"
+  }
+}
