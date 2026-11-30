@@ -1,0 +1,2 @@
+Beancount (in Obsidian)
+=======================
