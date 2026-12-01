@@ -1,6 +1,6 @@
 {
   "name": "obsidian-beancount-register",
-  "version": "0.1.4",
+  "version": "0.1.5-dev.1",
   "description": "Display beancount fenced blocks in Obsidian as a register table.",
   "main": "main.js",
   "scripts": {
