@@ -62,6 +62,18 @@
 	margin: 0;
 }
 
+/* Obsidian sets its own table width, which beats `.bc-register` above; keep the register as wide as its title bar. */
+.bc-block .bc-register {
+	width: 100%;
+}
+
+/* A transaction's footer spans the table under its rows: no top rule, and italic so it reads as a note. */
+.bc-register tr.bc-txn-footer td {
+	border-top: none;
+	font-style: italic;
+	white-space: normal;
+}
+
 /* Explicit backgrounds, with a selector specific enough to beat Obsidian's table
    styles (which otherwise alternate or fill header cells in some contexts). */
 .bc-block .bc-register thead th {
