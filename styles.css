@@ -62,9 +62,9 @@
 	margin: 0;
 }
 
-/* Obsidian sets its own table width, which beats `.bc-register` above; keep the register as wide as its title bar. */
+/* Obsidian sets the table's width to auto, so a short register shrinks to its content. Keep every register as wide as its title bar. */
 .bc-block .bc-register {
-	width: 100%;
+	width: 100% !important;
 }
 
 /* A transaction's footer spans the table under its rows: no top rule, and italic so it reads as a note. */
