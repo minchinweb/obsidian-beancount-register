@@ -27,9 +27,9 @@ describe('parseBlock', () => {
 	it('reads postings with amounts and currency', () => {
 		const [first] = parseBlock(PARIS).transactions;
 		expect(first.postings).toEqual([
-			{ account: 'Liabilities:CreditCard:MyBank', units: '-200', currency: 'EUR' },
+			{ account: 'Liabilities:CreditCard:MyBank', units: '-200', currency: 'EUR', note: null },
 			// No amount written: filled in as the negative of the other posting.
-			{ account: 'Expenses:Travel:Accomodation', units: '200', currency: 'EUR' },
+			{ account: 'Expenses:Travel:Accomodation', units: '200', currency: 'EUR', note: null },
 		]);
 	});
 
@@ -44,12 +44,12 @@ describe('parseBlock', () => {
 		expect(transactions[0]).toMatchObject({ payee: null, narration: 'Groceries' });
 	});
 
-	it('reads links and ignores comments', () => {
+	it('reads links, and the comment on a posting line as its note', () => {
 		const { transactions } = parseBlock(
 			'2024-01-02 * "Shop" "Books" ^receipt-7 ; a note "with" quotes\n  Expenses:Books  20 USD ; inline\n  Assets:Cash'
 		);
 		expect(transactions[0].links).toEqual(['receipt-7']);
-		expect(transactions[0].postings[0]).toEqual({ account: 'Expenses:Books', units: '20', currency: 'USD' });
+		expect(transactions[0].postings[0]).toEqual({ account: 'Expenses:Books', units: '20', currency: 'USD', note: 'inline' });
 	});
 
 	it('keeps an indented comment line inside its transaction', () => {
@@ -106,7 +106,7 @@ describe('parseBlock', () => {
 
 	it('uses the parser number spelling, which drops thousands separators', () => {
 		const { transactions } = parseBlock('2024-01-02 * "a" "b"\n  Expenses:X  1,000.50 USD\n  Assets:Cash');
-		expect(transactions[0].postings[0]).toEqual({ account: 'Expenses:X', units: '1000.50', currency: 'USD' });
+		expect(transactions[0].postings[0]).toEqual({ account: 'Expenses:X', units: '1000.50', currency: 'USD', note: null });
 	});
 
 	it('returns no transactions for an empty block', () => {
@@ -120,11 +120,25 @@ describe('parseBlock', () => {
 
 	it('fills in the one missing amount as the negative of the others', () => {
 		const { transactions } = parseBlock('2026-12-01 * "Groceries" "Weekly shop"\n  Expenses:Food  54.20 USD\n  Assets:Checking');
-		expect(transactions[0].postings[1]).toEqual({ account: 'Assets:Checking', units: '-54.20', currency: 'USD' });
+		expect(transactions[0].postings[1]).toEqual({ account: 'Assets:Checking', units: '-54.20', currency: 'USD', note: null });
 	});
 
 	it('leaves a missing amount alone when the other amounts mix currencies', () => {
 		const { transactions } = parseBlock('2026-12-01 * "x"\n  Expenses:A  1 USD\n  Expenses:B  2 EUR\n  Assets:Cash');
-		expect(transactions[0].postings[2]).toEqual({ account: 'Assets:Cash', units: null, currency: null });
+		expect(transactions[0].postings[2]).toEqual({ account: 'Assets:Cash', units: null, currency: null, note: null });
+	});
+
+	it('reads the ; comment on each posting line as its note', () => {
+		const { transactions } = parseBlock(
+			['2026-01-01 * "" "Sample trip"', '  Assets:Odometer  -1,000 KM  ; start reading', '  Assets:Odometer      14 KM', '  Equity:Odometer'].join('\n')
+		);
+		expect(transactions[0].postings.map((p) => p.note)).toEqual(['start reading', null, null]);
+	});
+
+	it('does not mistake posting metadata or a flagged posting for a note', () => {
+		const { transactions } = parseBlock(
+			['2026-01-01 * "x"', '  * Assets:Cash  -5 USD  ; cash out', '    purpose: "lunch"', '  Expenses:Food'].join('\n')
+		);
+		expect(transactions[0].postings.map((p) => p.note)).toEqual(['cash out', null]);
 	});
 });

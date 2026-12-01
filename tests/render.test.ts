@@ -107,7 +107,7 @@ describe('renderRegister', () => {
 		expect(rows[1].children[0].text).toBe(breakableAccount('Expenses:Household'));
 	});
 
-	it('gives each posting on the register account its own row and amount', () => {
+	it('shows each posting note in its row and the narration in a footer when there are line notes', () => {
 		const container = render(
 			[
 				'2026-01-01 * "" "Sample trip"',
@@ -118,13 +118,72 @@ describe('renderRegister', () => {
 			].join('\n')
 		);
 		const rows = bodyRows(container);
+		expect(rows).toHaveLength(4);
+		// The first row also holds the spanned Date and Payee, so its Memo is at index 3 and its Debit at 4.
+		expect(rows[0].children[3].text).toBe('start reading');
+		expect(rows[0].children[4].text).toBe('1000');
+		// Later rows start at the Account cell: Account 0, Memo 1, Debit 2, Credit 3.
+		expect(rows[1].children[1].text).toBe('mid-point reading');
+		expect(rows[1].children[2].text).toBe('');
+		expect(rows[1].children[3].text).toBe('1012');
+		expect(rows[2].children[1].text).toBe('assumed return distance');
+		expect(rows[2].children[3].text).toBe('14');
+		// The footer is the last row, and spans the table with the narration.
+		expect(rows[3].cls).toBe('bc-txn-footer');
+		expect(rows[3].children).toHaveLength(1);
+		expect(rows[3].children[0].text).toBe('Sample trip');
+		expect(rows[3].children[0].colSpan).toBe(8);
+	});
+
+	it('adds counterpart notes as footer lines under the narration', () => {
+		const container = render(
+			[
+				'2026-01-01 * "" "Sample trip"',
+				'    Assets:Vehicle:Odometer  -1,000 KM  ; start reading',
+				'    Assets:Vehicle:Odometer   1,012 KM',
+				'    Equity:Odometer                    ; balancing entry',
+			].join('\n')
+		);
+		const rows = bodyRows(container);
+		expect(rows).toHaveLength(4);
+		expect(rows[0].children[3].text).toBe('start reading');
+		expect(rows[1].children[1].text).toBe('');
+		expect(rows[2].cls).toBe('bc-txn-footer');
+		expect(rows[2].children[0].text).toBe('Sample trip');
+		expect(rows[3].cls).toBe('bc-txn-footer');
+		expect(rows[3].children[0].text).toBe('Equity:Odometer: balancing entry');
+	});
+
+	it('keeps the narration spanned in the Memo cell when no posting has a note', () => {
+		const container = render('2024-01-02 * "Shop" "Books"\n  Liabilities:Card  -20 USD\n  Expenses:Books     20 USD');
+		const rows = bodyRows(container);
+		// Two postings on different accounts make one row, as before.
+		expect(rows).toHaveLength(1);
+		expect(rows[0].children[3]).toMatchObject({ text: 'Books', rowSpan: 1 });
+		expect(bodyRows(container).some((row) => row.cls === 'bc-txn-footer')).toBe(false);
+	});
+
+	it('gives each posting on the register account its own row and amount', () => {
+		const container = render(
+			[
+				'2026-01-01 * "" "Sample trip"',
+				'    Assets:Vehicle:Odometer  -1,000 KM',
+				'    Assets:Vehicle:Odometer   1,012 KM',
+				'    Assets:Vehicle:Odometer      14 KM',
+				'    Equity:Odometer',
+			].join('\n')
+		);
+		const rows = bodyRows(container);
 		expect(rows).toHaveLength(3);
 		// The first row also carries the spanned Date, Payee and Memo cells, so its Debit and Credit sit further along.
 		expect(rows[0].children[4].text).toBe('1000');
 		expect(rows[0].children[6].text).toBe('');
 		expect(rows[0].children[2].text).toBe(breakableAccount('Equity:Odometer'));
+		// Rows after the first have no spanned cells, so the account is at index 0 and the amounts at 1 and 2.
+		expect(rows[1].children[0].text).toBe(breakableAccount('Equity:Odometer'));
 		expect(rows[1].children[1].text).toBe('');
 		expect(rows[1].children[2].text).toBe('1012');
+		expect(rows[2].children[0].text).toBe(breakableAccount('Equity:Odometer'));
 		expect(rows[2].children[1].text).toBe('');
 		expect(rows[2].children[2].text).toBe('14');
 	});

@@ -13,6 +13,8 @@ export interface Posting {
 	/** Amount as written (e.g. "-200.00"), or null when Beancount will infer it. */
 	units: string | null;
 	currency: string | null;
+	/** The `;` comment at the end of the posting's line, trimmed; null when there is none. */
+	note: string | null;
 }
 
 export interface Transaction {
@@ -112,10 +114,28 @@ function inferMissingAmount(postings: Posting[]): Posting[] {
 	return postings.map((p) => (p.units === null ? { ...p, units, currency } : p));
 }
 
-function toTransaction(parsed: ParsedTransaction, line: number): Transaction {
-	const postings = parsed.postings.map((posting) => ({
+/** An indented line that starts an account, optionally after a `*` or `!` flag. Posting metadata starts lowercase, so it does not match. */
+const POSTING_LINE = /^\s+(?:[*!]\s+)?[A-Z]/;
+
+/**
+ * The `;` comment on each posting line of an entry, in order. Null when the posting lines do not match the
+ * parsed postings one for one, so no note is ever attached to the wrong posting.
+ */
+function postingNotes(lines: readonly string[], postingCount: number): (string | null)[] | null {
+	const notes: (string | null)[] = [];
+	for (const line of lines.slice(1)) {
+		if (!POSTING_LINE.test(line)) continue;
+		const at = line.indexOf(';');
+		notes.push(at === -1 ? null : line.slice(at + 1).trim() || null);
+	}
+	return notes.length === postingCount ? notes : null;
+}
+
+function toTransaction(parsed: ParsedTransaction, line: number, notes: (string | null)[] | null): Transaction {
+	const postings = parsed.postings.map((posting, i) => ({
 		account: posting.account,
 		...amountParts(posting.amount),
+		note: notes?.[i] ?? null,
 	}));
 	return {
 		date: formatDate(parsed.date),
@@ -145,7 +165,7 @@ export function parseBlock(body: string): ParsedBlock {
 		}
 		for (const directive of directives) {
 			if (directive instanceof ParsedTransaction) {
-				transactions.push(toTransaction(directive, entry.line));
+				transactions.push(toTransaction(directive, entry.line, postingNotes(entry.lines, directive.postings.length)));
 			} else {
 				// Other directives (open, close, balance, ...) are not shown in the register.
 				unparsed.push({ line: entry.line, text: entry.lines[0] });

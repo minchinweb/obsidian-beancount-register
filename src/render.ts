@@ -84,8 +84,9 @@ export function registerCurrency(register: Register): string | null {
 }
 
 /**
- * Rows of one transaction. Each posting on the register account gets its own row with its amount; the other
- * accounts are paired with those rows in order, and any left over get a row of their own with no amount.
+ * Rows of one transaction. Each posting on the register account gets its own row with its amount. When there is
+ * one other account, it is shown on every row; otherwise the other accounts are paired with the rows in order,
+ * and any row left without one has no counterpart.
  */
 function transactionRows(txn: Transaction, account: string | null): { posting: Posting | null; counterpart: string }[] {
 	if (account === null) {
@@ -95,7 +96,10 @@ function transactionRows(txn: Transaction, account: string | null): { posting: P
 	const own = txn.postings.filter((p) => p.account === account);
 	const others = txn.postings.filter((p) => p.account !== account);
 	const count = Math.max(own.length, others.length, 1);
-	return Array.from({ length: count }, (_, i) => ({ posting: own[i] ?? null, counterpart: others[i]?.account ?? '' }));
+	return Array.from({ length: count }, (_, i) => ({
+		posting: own[i] ?? null,
+		counterpart: others.length === 1 ? others[0].account : (others[i]?.account ?? ''),
+	}));
 }
 
 /**
@@ -142,6 +146,10 @@ function drawRegister(register: Register, container: HTMLElement): void {
 	const body = table.createEl('tbody');
 	for (const txn of register.transactions) {
 		const rows = transactionRows(txn, account);
+		// Notes on accounts that are not the register's own (counterparts) have no row of their own, so they go in the footer.
+		const counterpartNotes = account === null ? [] : txn.postings.filter((p) => p.account !== account && p.note);
+		// With per-line notes, each row's note goes in the Memo cell and the narration moves to a footer row.
+		const perLine = rows.some((item) => item.posting?.note) || counterpartNotes.length > 0;
 		rows.forEach((item, i) => {
 			const row = body.createEl('tr', { cls: i === 0 ? 'bc-txn-start' : '' });
 			const span = rows.length;
@@ -150,7 +158,9 @@ function drawRegister(register: Register, container: HTMLElement): void {
 				row.createEl('td', { text: txn.payee ?? '', cls: COLUMN_CLASS.Payee }).rowSpan = span;
 			}
 			row.createEl('td', { text: breakableAccount(item.counterpart), cls: COLUMN_CLASS.Account });
-			if (i === 0) {
+			if (perLine) {
+				row.createEl('td', { text: item.posting?.note ?? '', cls: COLUMN_CLASS.Memo });
+			} else if (i === 0) {
 				// The memo is the transaction's narration, spanned like the payee.
 				row.createEl('td', { text: txn.narration, cls: COLUMN_CLASS.Memo }).rowSpan = span;
 			}
@@ -165,6 +175,17 @@ function drawRegister(register: Register, container: HTMLElement): void {
 			// Balance: deferred. Empty for now.
 			row.createEl('td', { text: '', cls: `bc-num bc-empty ${COLUMN_CLASS.Balance}` });
 		});
+		if (perLine) {
+			// Footer rows sit under the transaction's rows and span the whole table: the narration, then each counterpart note.
+			const footerTexts = [
+				...(txn.narration !== '' ? [txn.narration] : []),
+				...counterpartNotes.map((p) => `${p.account}: ${p.note}`),
+			];
+			for (const text of footerTexts) {
+				const footer = body.createEl('tr', { cls: 'bc-txn-footer' });
+				footer.createEl('td', { text, cls: COLUMN_CLASS.Memo }).colSpan = COLUMNS.length;
+			}
+		}
 	}
 }
 
