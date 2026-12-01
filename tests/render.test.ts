@@ -107,6 +107,28 @@ describe('renderRegister', () => {
 		expect(rows[1].children[0].text).toBe(breakableAccount('Expenses:Household'));
 	});
 
+	it('gives each posting on the register account its own row and amount', () => {
+		const container = render(
+			[
+				'2026-01-01 * "" "Sample trip"',
+				'    Assets:Vehicle:Odometer  -1,000 KM  ; start reading',
+				'    Assets:Vehicle:Odometer   1,012 KM  ; mid-point reading',
+				'    Assets:Vehicle:Odometer      14 KM  ; assumed return distance',
+				'    Equity:Odometer',
+			].join('\n')
+		);
+		const rows = bodyRows(container);
+		expect(rows).toHaveLength(3);
+		// The first row also carries the spanned Date, Payee and Memo cells, so its Debit and Credit sit further along.
+		expect(rows[0].children[4].text).toBe('1000');
+		expect(rows[0].children[6].text).toBe('');
+		expect(rows[0].children[2].text).toBe(breakableAccount('Equity:Odometer'));
+		expect(rows[1].children[1].text).toBe('');
+		expect(rows[1].children[2].text).toBe('1012');
+		expect(rows[2].children[1].text).toBe('');
+		expect(rows[2].children[2].text).toBe('14');
+	});
+
 	it('puts a negative amount from the register account in Debit, as a positive number', () => {
 		const container = render(PARIS);
 		const [airbnb] = bodyRows(container, 0);

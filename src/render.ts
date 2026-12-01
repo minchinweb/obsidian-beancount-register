@@ -83,16 +83,19 @@ export function registerCurrency(register: Register): string | null {
 	return currencies.size === 1 ? [...currencies][0] : null;
 }
 
-/** Rows of one transaction: the register account's posting first, then the others. */
+/**
+ * Rows of one transaction. Each posting on the register account gets its own row with its amount; the other
+ * accounts are paired with those rows in order, and any left over get a row of their own with no amount.
+ */
 function transactionRows(txn: Transaction, account: string | null): { posting: Posting | null; counterpart: string }[] {
 	if (account === null) {
 		if (txn.postings.length === 0) return [{ posting: null, counterpart: '' }];
 		return txn.postings.map((posting) => ({ posting, counterpart: posting.account }));
 	}
-	const own = txn.postings.find((p) => p.account === account) ?? null;
-	const others = txn.postings.filter((p) => p !== own);
-	if (others.length === 0) return [{ posting: own, counterpart: '' }];
-	return others.map((other, i) => ({ posting: i === 0 ? own : null, counterpart: other.account }));
+	const own = txn.postings.filter((p) => p.account === account);
+	const others = txn.postings.filter((p) => p.account !== account);
+	const count = Math.max(own.length, others.length, 1);
+	return Array.from({ length: count }, (_, i) => ({ posting: own[i] ?? null, counterpart: others[i]?.account ?? '' }));
 }
 
 /**
