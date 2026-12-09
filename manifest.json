@@ -1,7 +1,7 @@
 {
   "id": "beancount-register",
   "name": "Beancount Register",
-  "version": "0.1.6-dev.1",
+  "version": "0.2.0",
   "minAppVersion": "1.5.0",
   "description": "Display beancount fenced code blocks as a register table.",
   "author": "MinchinWeb",
