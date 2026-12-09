@@ -194,6 +194,8 @@
 .bc-ledger-file-view {
 	height: 100%;
 	padding: 0;
+	/* Obsidian lifts the view's bottom edge by the keyboard height on mobile; keep the editor above the keyboard. */
+	padding-bottom: var(--keyboard-height, 0px);
 	display: flex;
 	flex-direction: column;
 }
