@@ -1,5 +1,5 @@
 import { AbstractInputSuggest, App, Modal } from 'obsidian';
-import { rankNames, type OpenAccount } from './ledger';
+import { ROOT_ACCOUNTS, rankNames, type OpenAccount } from './ledger';
 import type { LedgerNames } from './ledger-sync';
 import { dropBlankPostings, formatTransaction, validateTransaction, type PostingDraft, type TransactionDraft } from './transaction';
 
@@ -68,7 +68,8 @@ export class TransactionModal extends Modal {
 		private readonly onSubmit: (transaction: string) => void
 	) {
 		super(app);
-		this.accountNames = names.accounts.map((entry) => entry.account);
+		// Roots are suggested with a colon, because a root alone is not an account.
+		this.accountNames = [...ROOT_ACCOUNTS.map((root) => `${root}:`), ...names.accounts.map((entry) => entry.account)];
 		this.accountDetail = new Map(names.accounts.map((entry) => [entry.account, entry]));
 	}
 
@@ -122,7 +123,7 @@ export class TransactionModal extends Modal {
 		const suggests = [
 			new NameSuggest(this.app, account, this.accountNames, (name) => {
 				const entry = this.accountDetail.get(name);
-				if (!entry) return null;
+				if (!entry) return name.endsWith(':') ? 'Add a name after the colon' : null;
 				const currencies = entry.currencies.length > 0 ? entry.currencies.join(', ') : 'any currency';
 				return `Opened ${entry.date} · ${currencies}`;
 			}),

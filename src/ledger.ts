@@ -6,6 +6,8 @@ import { parseBlock } from './parse';
 export const DEFAULT_LEDGER_FOLDER = 'Ledger';
 export const ACCOUNTS_FILE = 'accounts.beancount';
 export const MAIN_FILE = 'main.beancount';
+/** The five root accounts every ledger starts from, whether or not they are opened. */
+export const ROOT_ACCOUNTS = ['Assets', 'Liabilities', 'Equity', 'Income', 'Expenses'];
 
 export const ACCOUNTS_TEMPLATE = `; Chart of accounts. Each account is opened here the first time a register uses it.
 `;
