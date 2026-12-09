@@ -251,6 +251,31 @@ describe('renderRegister', () => {
 		expect(rows[1].children[4].text).toBe('5');
 	});
 
+	it('shows each counterpart amount and memo on its own row instead of the total', () => {
+		const container = render(
+			[
+				'2026-12-09 * "Coffee Shop" "Lunch with a friend"',
+				'  Expenses:Food  11.25 CAD',
+				'  Expenses:Food  1.77 CAD  ; tip',
+				'  Expenses:Tax   0.56 CAD',
+				'  Liabilities:Card',
+			].join('\n')
+		);
+		expect(titleBefore(container, 0)?.children.map((s) => s.text)).toEqual(['Liabilities:Card', 'CAD']);
+		const rows = bodyRows(container);
+		expect(rows).toHaveLength(4);
+		expect(rows[0].children[2].text).toBe(breakableAccount('Expenses:Food'));
+		expect(rows[0].children[3].text).toBe('');
+		expect(rows[0].children[4].text).toBe('11.25');
+		expect(rows[1].children[0].text).toBe(breakableAccount('Expenses:Food'));
+		expect(rows[1].children[1].text).toBe('tip');
+		expect(rows[1].children[2].text).toBe('1.77');
+		expect(rows[2].children[0].text).toBe(breakableAccount('Expenses:Tax'));
+		expect(rows[2].children[2].text).toBe('0.56');
+		expect(rows[3].cls).toBe('bc-txn-footer');
+		expect(rows[3].children[0].text).toBe('Lunch with a friend');
+	});
+
 	it('leaves the Balance column empty for now', () => {
 		const container = render(PARIS);
 		for (const index of [0, 1]) {

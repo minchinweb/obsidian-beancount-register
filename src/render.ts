@@ -83,23 +83,42 @@ export function registerCurrency(register: Register): string | null {
 	return currencies.size === 1 ? [...currencies][0] : null;
 }
 
+/** The same posting seen from the other side: its amount negated, so it moves the register account the opposite way. */
+function fromOtherSide(posting: Posting): Posting {
+	if (posting.units === null) return posting;
+	const units = posting.units.startsWith('-') ? posting.units.slice(1) : `-${posting.units.replace(/^\+/, '')}`;
+	return { ...posting, units };
+}
+
 /**
- * Rows of one transaction. Each posting on the register account gets its own row with its amount. When there is
- * one other account, it is shown on every row; otherwise the other accounts are paired with the rows in order,
- * and any row left without one has no counterpart.
+ * Rows of one transaction. Each posting on the register account gets its own row. When there is one other
+ * account, its row shows the register account's amount, which is the same amount. With several other accounts,
+ * each row shows that account's own amount, and the register account's total is not repeated.
+ * Other accounts are paired with the rows in order; a row left without one has no counterpart.
  */
-function transactionRows(txn: Transaction, account: string | null): { posting: Posting | null; counterpart: string }[] {
+function transactionRows(
+	txn: Transaction,
+	account: string | null
+): { posting: Posting | null; counterpart: string; amount: Posting | null; source: Posting | null }[] {
 	if (account === null) {
-		if (txn.postings.length === 0) return [{ posting: null, counterpart: '' }];
-		return txn.postings.map((posting) => ({ posting, counterpart: posting.account }));
+		if (txn.postings.length === 0) return [{ posting: null, counterpart: '', amount: null, source: null }];
+		return txn.postings.map((posting) => ({ posting, counterpart: posting.account, amount: posting, source: posting }));
 	}
 	const own = txn.postings.filter((p) => p.account === account);
 	const others = txn.postings.filter((p) => p.account !== account);
 	const count = Math.max(own.length, others.length, 1);
-	return Array.from({ length: count }, (_, i) => ({
-		posting: own[i] ?? null,
-		counterpart: others.length === 1 ? others[0].account : (others[i]?.account ?? ''),
-	}));
+	return Array.from({ length: count }, (_, i) => {
+		if (others.length === 1) {
+			return { posting: own[i] ?? null, counterpart: others[0].account, amount: own[i] ?? null, source: own[i] ?? null };
+		}
+		const other = others[i];
+		return {
+			posting: own[i] ?? null,
+			counterpart: other?.account ?? '',
+			amount: other ? fromOtherSide(other) : null,
+			source: other ?? null,
+		};
+	});
 }
 
 /**
@@ -146,10 +165,10 @@ function drawRegister(register: Register, container: HTMLElement): void {
 	const body = table.createEl('tbody');
 	for (const txn of register.transactions) {
 		const rows = transactionRows(txn, account);
-		// Notes on accounts that are not the register's own (counterparts) have no row of their own, so they go in the footer.
-		const counterpartNotes = account === null ? [] : txn.postings.filter((p) => p.account !== account && p.note);
+		// Notes on postings that no row shows have nowhere to go on a row, so they go in the footer.
+		const unshownNotes = txn.postings.filter((p) => p.note && !rows.some((item) => item.source === p));
 		// With per-line notes, each row's note goes in the Memo cell and the narration moves to a footer row.
-		const perLine = rows.some((item) => item.posting?.note) || counterpartNotes.length > 0;
+		const perLine = rows.some((item) => item.source?.note) || unshownNotes.length > 0;
 		rows.forEach((item, i) => {
 			const row = body.createEl('tr', { cls: i === 0 ? 'bc-txn-start' : '' });
 			const span = rows.length;
@@ -159,13 +178,13 @@ function drawRegister(register: Register, container: HTMLElement): void {
 			}
 			row.createEl('td', { text: breakableAccount(item.counterpart), cls: COLUMN_CLASS.Account });
 			if (perLine) {
-				row.createEl('td', { text: item.posting?.note ?? '', cls: COLUMN_CLASS.Memo });
+				row.createEl('td', { text: item.source?.note ?? '', cls: COLUMN_CLASS.Memo });
 			} else if (i === 0) {
 				// The memo is the transaction's narration, spanned like the payee.
 				row.createEl('td', { text: txn.narration, cls: COLUMN_CLASS.Memo }).rowSpan = span;
 			}
 
-			const { debit, credit } = debitCredit(item.posting, currency);
+			const { debit, credit } = debitCredit(item.amount, currency);
 			row.createEl('td', { text: debit, cls: `bc-num ${COLUMN_CLASS.Debit}` });
 			if (i === 0) {
 				// The flag sits between Debit and Credit, so it is spanned here and skipped by the rows below.
@@ -179,7 +198,7 @@ function drawRegister(register: Register, container: HTMLElement): void {
 			// Footer rows sit under the transaction's rows and span the whole table: the narration, then each counterpart note.
 			const footerTexts = [
 				...(txn.narration !== '' ? [txn.narration] : []),
-				...counterpartNotes.map((p) => `${p.account}: ${p.note}`),
+				...unshownNotes.map((p) => `${p.account}: ${p.note}`),
 			];
 			for (const text of footerTexts) {
 				const footer = body.createEl('tr', { cls: 'bc-txn-footer' });
