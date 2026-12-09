@@ -77,6 +77,12 @@ export class TransactionModal extends Modal {
 		const { contentEl } = this;
 		contentEl.empty();
 		contentEl.addClass('bc-transaction-form');
+		// On mobile the keyboard covers the focused field. Scroll it into view once the keyboard has opened.
+		contentEl.addEventListener('focusin', (event) => {
+			const target = event.target;
+			if (!(target instanceof HTMLElement)) return;
+			window.setTimeout(() => target.scrollIntoView({ block: 'center' }), 300);
+		});
 		this.setTitle('Add transaction');
 
 		const header = contentEl.createDiv({ cls: 'bc-form-row' });
