@@ -7,3 +7,6 @@ data.json
 test-vault/.obsidian/workspace.json
 test-vault/.obsidian/workspace-mobile.json
 test-vault/.obsidian/plugins/
+
+# Ledger files the plugin creates in the test vault
+test-vault/Ledger/
