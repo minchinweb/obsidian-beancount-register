@@ -18,6 +18,8 @@ export default class BeancountRegisterPlugin extends Plugin {
 	settings: BeancountRegisterSettings = DEFAULT_SETTINGS;
 	// Ledger syncs run one at a time, so two saves cannot overwrite each other's accounts file.
 	private syncQueue: Promise<void> = Promise.resolve();
+	// Set from the moment a sync of every note is asked for, so a second request can be refused.
+	private syncRunning = false;
 
 	async loadSettings(): Promise<void> {
 		const saved = await this.loadData();
@@ -45,6 +47,34 @@ export default class BeancountRegisterPlugin extends Plugin {
 			const folder = normalizeFolder(this.settings.ledgerFolder);
 			await ensureLedger(this.app.vault, folder);
 			new Notice(`Ledger files are in ${folder}.`);
+		});
+	}
+
+	/** Opens the accounts and currencies used in every note. For notes written before the sync existed. */
+	syncAllNotes(): void {
+		if (this.syncRunning) {
+			new Notice('Ledger sync is already running.');
+			return;
+		}
+		this.syncRunning = true;
+		this.enqueueSync(async () => {
+			try {
+				const folder = normalizeFolder(this.settings.ledgerFolder);
+				const files = this.app.vault.getMarkdownFiles();
+				const progress = new Notice('Syncing ledger accounts…', 0);
+				let changed = 0;
+				try {
+					for (const [index, file] of files.entries()) {
+						progress.setMessage(`Syncing ledger accounts: note ${index + 1} of ${files.length}`);
+						if (await syncNote(this.app.vault, folder, await this.app.vault.read(file))) changed += 1;
+					}
+				} finally {
+					progress.hide();
+				}
+				new Notice(`Ledger accounts synced: ${files.length} notes checked, ${changed} changed the accounts file.`);
+			} finally {
+				this.syncRunning = false;
+			}
 		});
 	}
 
@@ -89,14 +119,13 @@ export default class BeancountRegisterPlugin extends Plugin {
 		this.addCommand({
 			id: 'sync-ledger-accounts',
 			name: 'Sync ledger accounts',
-			callback: () =>
-				this.enqueueSync(async () => {
-					const folder = normalizeFolder(this.settings.ledgerFolder);
-					for (const file of this.app.vault.getMarkdownFiles()) {
-						await syncNote(this.app.vault, folder, await this.app.vault.read(file));
-					}
-					new Notice('Ledger accounts synced.');
-				}),
+			callback: () => this.syncAllNotes(),
+		});
+
+		this.addCommand({
+			id: 'create-ledger-files',
+			name: 'Create base ledger files',
+			callback: () => this.createLedgerFiles(),
 		});
 
 		// Reading view: Obsidian hands each fence body to the processor.

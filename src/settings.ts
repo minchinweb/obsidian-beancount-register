@@ -55,6 +55,13 @@ export class BeancountRegisterSettingTab extends PluginSettingTab {
 				button.setButtonText('Create').onClick(() => this.plugin.createLedgerFiles())
 			);
 
+		new Setting(containerEl)
+			.setName('Sync accounts')
+			.setDesc('Open each account and currency used in your notes in the ledger files, dated at its first use.')
+			.addButton((button) =>
+				button.setButtonText('Sync').onClick(() => this.plugin.syncAllNotes())
+			);
+
 		const otherInstalled = otherBeancountInstalled(this.app);
 		const otherNote = otherInstalled
 			? ' Off by default because the Beancount plugin by thomaszdxsn is installed; it also opens these files.'

@@ -48,18 +48,19 @@ export async function ensureLedger(vault: Vault, folder: string): Promise<void> 
  * Makes sure every account used in a note's ledger fences is opened on or before its first use, and
  * every currency has a `commodity` line on or before its first use.
  * Does nothing when the note has no transactions, so the ledger is only created once a block exists.
+ * Returns whether the accounts file changed.
  */
-export async function syncNote(vault: Vault, folder: string, noteText: string): Promise<void> {
+export async function syncNote(vault: Vault, folder: string, noteText: string): Promise<boolean> {
 	const usage = accountUse(noteText);
 	const currencies = currencyUse(noteText);
-	if (usage.size === 0 && currencies.size === 0) return;
+	if (usage.size === 0 && currencies.size === 0) return false;
 
 	await ensureLedger(vault, folder);
 	const path = `${folder}/${ACCOUNTS_FILE}`;
 	const text = await vault.adapter.read(path);
 	const withAccounts = openAccounts(text, usage) ?? text;
 	const next = openCommodities(withAccounts, currencies) ?? withAccounts;
-	if (next !== text) {
-		await vault.adapter.write(path, next);
-	}
+	if (next === text) return false;
+	await vault.adapter.write(path, next);
+	return true;
 }
