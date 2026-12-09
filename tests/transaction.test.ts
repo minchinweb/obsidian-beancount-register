@@ -72,9 +72,9 @@ describe('validateTransaction', () => {
 
 	it('explains that underscores are not allowed in account names', () => {
 		const errors = validateTransaction(
-			draft({ postings: [{ account: 'Liabilities:Bmo_MC', amount: '1', currency: 'CAD' }, { account: 'Assets:Checking', amount: '', currency: '' }] })
+			draft({ postings: [{ account: 'Liabilities:My_Card', amount: '1', currency: 'CAD' }, { account: 'Assets:Checking', amount: '', currency: '' }] })
 		);
-		expect(errors[0]).toBe('"Liabilities:Bmo_MC" is not an account. Underscores are not allowed in account names; use a dash instead.');
+		expect(errors[0]).toBe('"Liabilities:My_Card" is not an account. Underscores are not allowed in account names; use a dash instead.');
 	});
 
 	it('requires a currency with an amount', () => {
