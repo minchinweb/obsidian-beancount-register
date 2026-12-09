@@ -69,10 +69,11 @@ export function currencyUse(text: string): Map<string, string> {
 }
 
 // Groups: date, the space-padded "open" keyword, account, and the rest of the line (currencies, booking method, comments).
-const OPEN_RE = /^(\d{4}-\d{2}-\d{2})(\s+open\s+)(\S+)(.*)$/;
+// The rest matches up to the newline, not with `.`, which would stop short of a CRLF line's carriage return.
+const OPEN_RE = /^(\d{4}-\d{2}-\d{2})(\s+open\s+)(\S+)([^\n]*)$/;
 
 // Groups: date, the space-padded "commodity" keyword, currency, and the rest of the line.
-const COMMODITY_RE = /^(\d{4}-\d{2}-\d{2})(\s+commodity\s+)([A-Z][A-Z0-9'._-]*)(.*)$/;
+const COMMODITY_RE = /^(\d{4}-\d{2}-\d{2})(\s+commodity\s+)([A-Z][A-Z0-9'._-]*)([^\n]*)$/;
 
 // The currency list of an open: a currency or comma-separated currencies, before any `;` comment.
 const CURRENCY_LIST_RE = /(^|\s)([A-Z][A-Z0-9'._-]*(?:,[A-Z][A-Z0-9'._-]*)*)(?=\s|$)/;

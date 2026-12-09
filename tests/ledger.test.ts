@@ -241,6 +241,12 @@ describe('openCommodities', () => {
 		);
 	});
 
+	it('does not open an account twice when the file uses CRLF line endings', () => {
+		const text = '2026-12-09 open Liabilities:Card CAD\r\n2026-12-09 commodity CAD\r\n';
+		expect(openAccounts(text, uses([['Liabilities:Card', '2026-12-09', ['CAD']]]))).toBeNull();
+		expect(openCommodities(text, new Map([['CAD', '2026-12-09']]))).toBeNull();
+	});
+
 	it('leaves a commodity that is early enough alone', () => {
 		expect(openCommodities('2024-01-01 commodity CAD\n', new Map([['CAD', '2026-12-01']]))).toBeNull();
 	});
