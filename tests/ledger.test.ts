@@ -1,5 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import { accountUse, normalizeFolder, openAccounts, type AccountUse } from '../src/ledger';
+import { accountUse, normalizeFolder, openAccounts, rankAccounts, type AccountUse } from '../src/ledger';
+
+describe('rankAccounts', () => {
+	const accounts = ['Expenses:Food', 'Expenses:Travel:Food', 'Assets:Food-Pantry', 'Expenses:Fuel'];
+
+	it('lists names starting with the query first, then names containing it', () => {
+		const mixed = ['Expenses:Travel:Food', 'Food Court', 'Expenses:Food'];
+		expect(rankAccounts(mixed, 'food')).toEqual(['Food Court', 'Expenses:Travel:Food', 'Expenses:Food']);
+	});
+
+	it('falls back to subsequence matches', () => {
+		expect(rankAccounts(accounts, 'exp:fd')).toEqual(['Expenses:Food', 'Expenses:Travel:Food']);
+	});
+
+	it('returns everything for an empty query', () => {
+		expect(rankAccounts(accounts, '  ')).toEqual(accounts);
+	});
+
+	it('caps the list', () => {
+		const many = Array.from({ length: 80 }, (_, i) => `Expenses:Item${i}`);
+		expect(rankAccounts(many, 'expenses')).toHaveLength(50);
+	});
+});
 
 /** Shorthand for a usage map: account -> { date, currencies }. */
 function uses(entries: [string, string, string[]?][]): Map<string, AccountUse> {

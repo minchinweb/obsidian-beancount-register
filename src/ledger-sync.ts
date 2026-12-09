@@ -1,5 +1,21 @@
 import type { Vault } from 'obsidian';
-import { ACCOUNTS_FILE, ACCOUNTS_TEMPLATE, MAIN_FILE, MAIN_TEMPLATE, accountUse, openAccounts } from './ledger';
+import {
+	ACCOUNTS_FILE,
+	ACCOUNTS_TEMPLATE,
+	MAIN_FILE,
+	MAIN_TEMPLATE,
+	accountUse,
+	openAccounts,
+	openedAccounts,
+	type OpenAccount,
+} from './ledger';
+
+/** Accounts opened in the ledger's accounts file, for suggestions. Empty until the file exists. */
+export async function readOpenAccounts(vault: Vault, folder: string): Promise<OpenAccount[]> {
+	const path = `${folder}/${ACCOUNTS_FILE}`;
+	if (!(await vault.adapter.exists(path))) return [];
+	return openedAccounts(await vault.adapter.read(path));
+}
 
 /** Creates the ledger folder and its base files, if they are missing. */
 export async function ensureLedger(vault: Vault, folder: string): Promise<void> {

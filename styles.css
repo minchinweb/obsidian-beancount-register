@@ -111,3 +111,69 @@
 	color: var(--text-error);
 	font-style: italic;
 }
+
+/* Add transaction dialogue. Inputs are 16px so iOS does not zoom when they get focus. */
+.bc-transaction-form > input,
+.bc-transaction-form > select {
+	display: block;
+	width: 100%;
+	margin-bottom: 8px;
+}
+
+.bc-transaction-form input {
+	font-size: 16px;
+	min-width: 0;
+}
+
+.bc-form-row {
+	display: flex;
+	gap: 8px;
+}
+
+.bc-form-row > input,
+.bc-form-row > select {
+	flex: 1;
+	min-width: 0;
+}
+
+.bc-postings {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	margin-bottom: 8px;
+}
+
+.bc-posting-row {
+	display: flex;
+	gap: 4px;
+}
+
+.bc-posting-row .bc-account {
+	flex: 3;
+}
+
+.bc-posting-row .bc-amount {
+	flex: 2;
+}
+
+.bc-posting-row .bc-currency {
+	flex: 1;
+}
+
+.bc-form-error {
+	min-height: 1.2em;
+	margin: 8px 0;
+	color: var(--text-error);
+}
+
+.bc-form-actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+}
+
+/* Second line of an account suggestion: open date and currencies. */
+.bc-suggest-meta {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}

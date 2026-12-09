@@ -78,6 +78,66 @@ function withCurrencies(rest: string, currencies: readonly string[]): string {
 	return code.slice(0, start) + list + code.slice(start + match[2].length) + comment;
 }
 
+/** An account with an `open` directive. Empty `currencies` means the account accepts any currency. */
+export interface OpenAccount {
+	account: string;
+	/** YYYY-MM-DD */
+	date: string;
+	currencies: string[];
+}
+
+/** The currencies an open declares before any `;` comment. Empty when it declares none. */
+function declaredCurrencies(rest: string): string[] {
+	const commentAt = rest.indexOf(';');
+	const code = commentAt === -1 ? rest : rest.slice(0, commentAt);
+	const match = CURRENCY_LIST_RE.exec(code);
+	return match ? match[2].split(',') : [];
+}
+
+/** Accounts that have an `open` directive in the accounts file, sorted by name. */
+export function openedAccounts(accountsText: string): OpenAccount[] {
+	const accounts = new Map<string, OpenAccount>();
+	for (const line of accountsText.split('\n')) {
+		const match = OPEN_RE.exec(line);
+		if (match) {
+			accounts.set(match[3], { account: match[3], date: match[1], currencies: declaredCurrencies(match[4]) });
+		}
+	}
+	return [...accounts.values()].sort((a, b) => a.account.localeCompare(b.account));
+}
+
+/** Longest list the suggestion popup shows. */
+export const MAX_SUGGESTIONS = 50;
+
+function isSubsequence(haystack: string, needle: string): boolean {
+	let i = 0;
+	for (let h = 0; h < haystack.length && i < needle.length; h++) {
+		if (haystack[h] === needle[i]) i += 1;
+	}
+	return i === needle.length;
+}
+
+/**
+ * Accounts matching a query, best first: names starting with it, then names containing it, then
+ * names it is a subsequence of (`exp:fd` finds `Expenses:Food`). Case-insensitive; each group keeps
+ * the order it was given in.
+ */
+export function rankAccounts(accounts: readonly string[], query: string): string[] {
+	const needle = query.trim().toLowerCase();
+	if (needle === '') return accounts.slice(0, MAX_SUGGESTIONS);
+
+	const prefix: string[] = [];
+	const contains: string[] = [];
+	const subsequence: string[] = [];
+	for (const account of accounts) {
+		const lower = account.toLowerCase();
+		if (lower.startsWith(needle)) prefix.push(account);
+		else if (lower.includes(needle)) contains.push(account);
+		else if (isSubsequence(lower, needle)) subsequence.push(account);
+	}
+	return [...prefix, ...contains, ...subsequence].slice(0, MAX_SUGGESTIONS);
+}
+
 /**
  * Returns the accounts file with every used account opened on or before its first use, and
  * listing every currency used on it. A missing account gets a new `open`; an `open` dated after a

@@ -1,10 +1,12 @@
 import { Notice, Plugin, TFile, editorLivePreviewField } from 'obsidian';
 import { ledgerRegisterExtension } from './live-preview';
 import { normalizeFolder } from './ledger';
-import { ensureLedger, syncNote } from './ledger-sync';
+import { ensureLedger, readOpenAccounts, syncNote } from './ledger-sync';
 import { parseBlock } from './parse';
 import { renderRegister } from './render';
 import { BeancountRegisterSettingTab, BeancountRegisterSettings, DEFAULT_SETTINGS } from './settings';
+import { planInsertion } from './transaction';
+import { TransactionModal } from './transaction-modal';
 
 export default class BeancountRegisterPlugin extends Plugin {
 	settings: BeancountRegisterSettings = DEFAULT_SETTINGS;
@@ -48,6 +50,21 @@ export default class BeancountRegisterPlugin extends Plugin {
 				});
 			})
 		);
+
+		// Adds a transaction to the ledger block at the cursor, or the note's last block, or a new block.
+		this.addCommand({
+			id: 'add-transaction',
+			name: 'Add transaction',
+			editorCallback: async (editor) => {
+				const folder = normalizeFolder(this.settings.ledgerFolder);
+				const accounts = await readOpenAccounts(this.app.vault, folder);
+				const cursorLine = editor.getCursor().line;
+				new TransactionModal(this.app, accounts, (transaction) => {
+					const insertion = planInsertion(editor.getValue(), cursorLine, transaction);
+					editor.replaceRange(insertion.text, { line: insertion.line, ch: insertion.ch });
+				}).open();
+			},
+		});
 
 		// For notes written before the sync existed.
 		this.addCommand({
