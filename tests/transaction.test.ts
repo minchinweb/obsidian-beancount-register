@@ -63,8 +63,8 @@ describe('validateTransaction', () => {
 	it('accepts an amount with no digit before the point', () => {
 		const leading = draft({
 			postings: [
-				{ account: 'Expenses:Food', amount: '.56', currency: 'USD' },
-				{ account: 'Assets:Checking', amount: '-0.56', currency: 'USD' },
+				{ account: 'Expenses:Food', amount: '.56', currency: 'CAD' },
+				{ account: 'Assets:Checking', amount: '-0.56', currency: 'CAD' },
 			],
 		});
 		expect(validateTransaction(leading)).toEqual([]);
@@ -72,7 +72,7 @@ describe('validateTransaction', () => {
 
 	it('explains that underscores are not allowed in account names', () => {
 		const errors = validateTransaction(
-			draft({ postings: [{ account: 'Liabilities:Bmo_MC', amount: '1', currency: 'USD' }, { account: 'Assets:Checking', amount: '', currency: '' }] })
+			draft({ postings: [{ account: 'Liabilities:Bmo_MC', amount: '1', currency: 'CAD' }, { account: 'Assets:Checking', amount: '', currency: '' }] })
 		);
 		expect(errors[0]).toBe('"Liabilities:Bmo_MC" is not an account. Underscores are not allowed in account names; use a dash instead.');
 	});
@@ -110,15 +110,15 @@ describe('formatTransaction', () => {
 		const formatted = formatTransaction(
 			draft({
 				postings: [
-					{ account: 'Expenses:Food', amount: '.56', currency: 'USD' },
-					{ account: 'Assets:Checking', amount: '-.56', currency: 'USD' },
+					{ account: 'Expenses:Food', amount: '.56', currency: 'CAD' },
+					{ account: 'Assets:Checking', amount: '-.56', currency: 'CAD' },
 				],
 			})
 		);
 		expect(formatted.split('\n')).toEqual([
 			'2026-12-09 * "Groceries" "Weekly shop"',
-			'  Expenses:Food    0.56 USD',
-			'  Assets:Checking  -0.56 USD',
+			'  Expenses:Food    0.56 CAD',
+			'  Assets:Checking  -0.56 CAD',
 		]);
 	});
 
