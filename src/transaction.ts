@@ -28,7 +28,7 @@ export interface Insertion {
 }
 
 const ACCOUNT_RE = /^(Assets|Liabilities|Equity|Income|Expenses)(:[A-Z0-9][A-Za-z0-9-]*)+$/;
-const AMOUNT_RE = /^[-+]?\d+(\.\d+)?$/;
+const AMOUNT_RE = /^[-+]?(\d+(\.\d+)?|\.\d+)$/;
 const CURRENCY_RE = /^[A-Z][A-Z0-9'._-]*$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const CLOSING_FENCE_RE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
@@ -56,7 +56,11 @@ export function validateTransaction(draft: TransactionDraft): string[] {
 		if (account === '') {
 			errors.push('Every posting needs an account.');
 		} else if (!ACCOUNT_RE.test(account)) {
-			errors.push(`"${account}" is not an account. Start with Assets, Liabilities, Equity, Income or Expenses.`);
+			errors.push(
+				account.includes('_')
+					? `"${account}" is not an account. Underscores are not allowed in account names; use a dash instead.`
+					: `"${account}" is not an account. Start with Assets, Liabilities, Equity, Income or Expenses.`
+			);
 		}
 
 		const amount = posting.amount.trim();
@@ -104,7 +108,7 @@ export function formatTransaction(draft: TransactionDraft): string {
 
 	const postings = draft.postings.map((posting) => ({
 		account: posting.account.trim(),
-		amount: posting.amount.trim(),
+		amount: posting.amount.trim().replace(/^([-+]?)\./, '$10.'),
 		currency: posting.currency.trim(),
 	}));
 	const column = Math.max(...postings.map((posting) => posting.account.length)) + 2;

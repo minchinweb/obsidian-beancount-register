@@ -60,6 +60,23 @@ describe('validateTransaction', () => {
 		expect(errors[0]).toBe('"Food" is not an account. Start with Assets, Liabilities, Equity, Income or Expenses.');
 	});
 
+	it('accepts an amount with no digit before the point', () => {
+		const leading = draft({
+			postings: [
+				{ account: 'Expenses:Food', amount: '.56', currency: 'USD' },
+				{ account: 'Assets:Checking', amount: '-0.56', currency: 'USD' },
+			],
+		});
+		expect(validateTransaction(leading)).toEqual([]);
+	});
+
+	it('explains that underscores are not allowed in account names', () => {
+		const errors = validateTransaction(
+			draft({ postings: [{ account: 'Liabilities:Bmo_MC', amount: '1', currency: 'USD' }, { account: 'Assets:Checking', amount: '', currency: '' }] })
+		);
+		expect(errors[0]).toBe('"Liabilities:Bmo_MC" is not an account. Underscores are not allowed in account names; use a dash instead.');
+	});
+
 	it('requires a currency with an amount', () => {
 		const errors = validateTransaction(
 			draft({ postings: [{ account: 'Expenses:Food', amount: '5', currency: '' }, { account: 'Assets:Checking', amount: '', currency: '' }] })
@@ -87,6 +104,22 @@ describe('formatTransaction', () => {
 
 	it('leaves out the payee when there is none', () => {
 		expect(formatTransaction(draft({ payee: '', flag: '!' })).split('\n')[0]).toBe('2026-12-09 ! "Weekly shop"');
+	});
+
+	it('writes an amount with no digit before the point with a leading zero', () => {
+		const formatted = formatTransaction(
+			draft({
+				postings: [
+					{ account: 'Expenses:Food', amount: '.56', currency: 'USD' },
+					{ account: 'Assets:Checking', amount: '-.56', currency: 'USD' },
+				],
+			})
+		);
+		expect(formatted.split('\n')).toEqual([
+			'2026-12-09 * "Groceries" "Weekly shop"',
+			'  Expenses:Food    0.56 USD',
+			'  Assets:Checking  -0.56 USD',
+		]);
 	});
 
 	it('escapes quotes and backslashes in strings', () => {
