@@ -138,6 +138,7 @@
 .bc-form-row {
 	display: flex;
 	gap: 8px;
+	margin-bottom: 8px;
 }
 
 .bc-form-row > input,
@@ -189,13 +190,17 @@
 }
 
 /* Ledger file view: a CodeMirror editor that fills the pane, in the code font. */
+/* Laid out like Obsidian's markdown source view, so the editor shrinks with the pane on mobile. */
 .bc-ledger-file-view {
 	height: 100%;
 	padding: 0;
+	display: flex;
+	flex-direction: column;
 }
 
 .bc-ledger-file-view .cm-editor {
-	height: 100%;
+	flex: 1 1;
+	min-height: 0;
 	font-family: var(--font-monospace);
 	font-size: var(--code-size);
 }
