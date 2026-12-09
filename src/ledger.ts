@@ -1,0 +1,114 @@
+import { findLedgerFences } from './fences';
+import { parseBlock } from './parse';
+
+// Pure logic only: no Obsidian imports, so the tests can load it.
+
+export const DEFAULT_LEDGER_FOLDER = 'Ledger';
+export const ACCOUNTS_FILE = 'accounts.beancount';
+export const MAIN_FILE = 'main.beancount';
+
+export const ACCOUNTS_TEMPLATE = `; Chart of accounts. Each account is opened here the first time a register uses it.
+`;
+
+export const MAIN_TEMPLATE = `; Entry point for the ledger. Tools such as bean-check read this file.
+option "title" "Ledger"
+
+include "${ACCOUNTS_FILE}"
+`;
+
+/** Trims a folder setting to a vault-relative path with no leading or trailing slashes. */
+export function normalizeFolder(value: string): string {
+	return value.trim().replace(/^[\\/]+|[\\/]+$/g, '') || DEFAULT_LEDGER_FOLDER;
+}
+
+/** How a note uses one account: its earliest transaction date and every currency posted to it. */
+export interface AccountUse {
+	/** YYYY-MM-DD */
+	date: string;
+	/** Sorted, without duplicates. */
+	currencies: string[];
+}
+
+/** Usage of each account in the ledger fences of a note. */
+export function accountUse(text: string): Map<string, AccountUse> {
+	const usage = new Map<string, AccountUse>();
+	for (const fence of findLedgerFences(text.split(/\r?\n/))) {
+		for (const transaction of parseBlock(fence.body.join('\n')).transactions) {
+			for (const posting of transaction.postings) {
+				let use = usage.get(posting.account);
+				if (use === undefined) {
+					use = { date: transaction.date, currencies: [] };
+					usage.set(posting.account, use);
+				}
+				if (transaction.date < use.date) use.date = transaction.date;
+				if (posting.currency && !use.currencies.includes(posting.currency)) {
+					use.currencies.push(posting.currency);
+					use.currencies.sort();
+				}
+			}
+		}
+	}
+	return usage;
+}
+
+// Groups: date, the space-padded "open" keyword, account, and the rest of the line (currencies, booking method, comments).
+const OPEN_RE = /^(\d{4}-\d{2}-\d{2})(\s+open\s+)(\S+)(.*)$/;
+
+// The currency list of an open: a currency or comma-separated currencies, before any `;` comment.
+const CURRENCY_LIST_RE = /(^|\s)([A-Z][A-Z0-9'._-]*(?:,[A-Z][A-Z0-9'._-]*)*)(?=\s|$)/;
+
+/**
+ * Adds any missing currencies to an open's currency list. An open with no list accepts every
+ * currency, so it is left alone. Returns the rest of the line, unchanged when nothing is added.
+ */
+function withCurrencies(rest: string, currencies: readonly string[]): string {
+	const commentAt = rest.indexOf(';');
+	const code = commentAt === -1 ? rest : rest.slice(0, commentAt);
+	const comment = commentAt === -1 ? '' : rest.slice(commentAt);
+
+	const match = CURRENCY_LIST_RE.exec(code);
+	if (!match) return rest;
+
+	const current = match[2].split(',');
+	const missing = currencies.filter((currency) => !current.includes(currency));
+	if (missing.length === 0) return rest;
+
+	const start = match.index + match[1].length;
+	const list = [...current, ...missing].join(',');
+	return code.slice(0, start) + list + code.slice(start + match[2].length) + comment;
+}
+
+/**
+ * Returns the accounts file with every used account opened on or before its first use, and
+ * listing every currency used on it. A missing account gets a new `open`; an `open` dated after a
+ * use is moved back. Returns null when the file needs no change.
+ */
+export function openAccounts(accountsText: string, usage: ReadonlyMap<string, AccountUse>): string | null {
+	const lines = accountsText.split('\n');
+	const openLineOf = new Map<string, number>();
+	lines.forEach((line, index) => {
+		const match = OPEN_RE.exec(line);
+		if (match) openLineOf.set(match[3], index);
+	});
+
+	const added: string[] = [];
+	for (const [account, use] of [...usage].sort(([a], [b]) => a.localeCompare(b))) {
+		const index = openLineOf.get(account);
+		if (index === undefined) {
+			const currencies = use.currencies.length > 0 ? ` ${[...use.currencies].sort().join(',')}` : '';
+			added.push(`${use.date} open ${account}${currencies}`);
+			continue;
+		}
+		const match = OPEN_RE.exec(lines[index]);
+		if (!match) continue;
+		const date = match[1] > use.date ? use.date : match[1];
+		const rest = withCurrencies(match[4], use.currencies);
+		lines[index] = `${date}${match[2]}${match[3]}${rest}`;
+	}
+
+	const edited = lines.join('\n');
+	if (added.length === 0 && edited === accountsText) return null;
+	if (added.length === 0) return edited;
+	const separator = edited.trim() === '' ? '' : edited.replace(/\n*$/, '\n');
+	return `${separator}${added.join('\n')}\n`;
+}
