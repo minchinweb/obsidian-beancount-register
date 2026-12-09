@@ -177,3 +177,34 @@
 	font-size: var(--font-ui-smaller);
 	color: var(--text-muted);
 }
+
+/* Ledger file view: a CodeMirror editor that fills the pane, in the code font. */
+.bc-ledger-file-view {
+	height: 100%;
+	padding: 0;
+}
+
+.bc-ledger-file-view .cm-editor {
+	height: 100%;
+	font-family: var(--font-monospace);
+	font-size: var(--code-size);
+}
+
+.bc-ledger-file-view .cm-scroller {
+	font-family: inherit;
+}
+
+/* Beancount tokens in the ledger file view. Colours are Obsidian's theme variables. */
+.bc-tok-comment { color: var(--text-muted); font-style: italic; }
+.bc-tok-date { color: var(--color-cyan); }
+.bc-tok-flag { color: var(--color-orange); }
+.bc-tok-directive { color: var(--color-purple); font-weight: 600; }
+.bc-tok-key { color: var(--color-yellow); }
+.bc-tok-account { color: var(--color-blue); }
+.bc-tok-number { color: var(--color-green); }
+.bc-tok-currency { color: var(--color-green); font-weight: 600; }
+.bc-tok-string { color: var(--color-orange); }
+.bc-tok-tag { color: var(--color-pink); }
+.bc-tok-link { color: var(--color-pink); }
+.bc-tok-keyword { color: var(--color-purple); }
+.bc-tok-punct { color: var(--text-faint); }

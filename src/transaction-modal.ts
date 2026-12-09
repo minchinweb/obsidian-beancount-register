@@ -1,30 +1,34 @@
 import { AbstractInputSuggest, App, Modal } from 'obsidian';
-import { rankAccounts, type OpenAccount } from './ledger';
+import { rankNames, type OpenAccount } from './ledger';
+import type { LedgerNames } from './ledger-sync';
 import { formatTransaction, validateTransaction, type PostingDraft, type TransactionDraft } from './transaction';
 
-/** Suggests opened accounts as the user types, with their open date and currencies. Any other text is still allowed. */
-class AccountSuggest extends AbstractInputSuggest<string> {
-	private readonly byName: Map<string, OpenAccount>;
-
-	constructor(app: App, inputEl: HTMLInputElement, accounts: readonly OpenAccount[]) {
+/**
+ * Suggests names from a list as the user types. Any other text is still allowed.
+ * `detail` adds a second line under a name, when it returns text.
+ */
+class NameSuggest extends AbstractInputSuggest<string> {
+	constructor(
+		app: App,
+		inputEl: HTMLInputElement,
+		private readonly names: readonly string[],
+		private readonly detail?: (name: string) => string | null
+	) {
 		super(app, inputEl);
-		this.byName = new Map(accounts.map((entry) => [entry.account, entry]));
 	}
 
 	getSuggestions(query: string): string[] {
-		return rankAccounts([...this.byName.keys()], query);
+		return rankNames(this.names, query);
 	}
 
-	renderSuggestion(account: string, el: HTMLElement): void {
-		el.setText(account);
-		const entry = this.byName.get(account);
-		if (!entry) return;
-		const currencies = entry.currencies.length > 0 ? entry.currencies.join(', ') : 'any currency';
-		el.createDiv({ cls: 'bc-suggest-meta', text: `Opened ${entry.date} · ${currencies}` });
+	renderSuggestion(name: string, el: HTMLElement): void {
+		el.setText(name);
+		const text = this.detail?.(name);
+		if (text) el.createDiv({ cls: 'bc-suggest-meta', text });
 	}
 
-	selectSuggestion(account: string): void {
-		this.setValue(account);
+	selectSuggestion(name: string): void {
+		this.setValue(name);
 		this.close();
 	}
 }
@@ -34,7 +38,7 @@ interface PostingRow {
 	account: HTMLInputElement;
 	amount: HTMLInputElement;
 	currency: HTMLInputElement;
-	suggest: AccountSuggest;
+	suggests: NameSuggest[];
 }
 
 /** Today's date in the local calendar, as YYYY-MM-DD. */
@@ -50,6 +54,8 @@ function today(): string {
  */
 export class TransactionModal extends Modal {
 	private readonly rows: PostingRow[] = [];
+	private readonly accountNames: string[];
+	private readonly accountDetail: Map<string, OpenAccount>;
 	private dateInput!: HTMLInputElement;
 	private flagInput!: HTMLSelectElement;
 	private payeeInput!: HTMLInputElement;
@@ -58,10 +64,12 @@ export class TransactionModal extends Modal {
 
 	constructor(
 		app: App,
-		private readonly accounts: readonly OpenAccount[],
+		private readonly names: LedgerNames,
 		private readonly onSubmit: (transaction: string) => void
 	) {
 		super(app);
+		this.accountNames = names.accounts.map((entry) => entry.account);
+		this.accountDetail = new Map(names.accounts.map((entry) => [entry.account, entry]));
 	}
 
 	onOpen(): void {
@@ -97,7 +105,7 @@ export class TransactionModal extends Modal {
 	}
 
 	onClose(): void {
-		for (const row of this.rows) row.suggest.close();
+		for (const row of this.rows) for (const suggest of row.suggests) suggest.close();
 		this.rows.length = 0;
 		this.contentEl.empty();
 	}
@@ -111,10 +119,19 @@ export class TransactionModal extends Modal {
 		const remove = row.createEl('button', { text: '✕', cls: 'bc-remove' });
 		remove.setAttribute('aria-label', 'Remove posting');
 
-		const entry: PostingRow = { row, account, amount, currency, suggest: new AccountSuggest(this.app, account, this.accounts) };
+		const suggests = [
+			new NameSuggest(this.app, account, this.accountNames, (name) => {
+				const entry = this.accountDetail.get(name);
+				if (!entry) return null;
+				const currencies = entry.currencies.length > 0 ? entry.currencies.join(', ') : 'any currency';
+				return `Opened ${entry.date} · ${currencies}`;
+			}),
+			new NameSuggest(this.app, currency, this.names.currencies),
+		];
+		const entry: PostingRow = { row, account, amount, currency, suggests };
 		this.rows.push(entry);
 		remove.addEventListener('click', () => {
-			entry.suggest.close();
+			for (const suggest of suggests) suggest.close();
 			row.remove();
 			this.rows.splice(this.rows.indexOf(entry), 1);
 		});

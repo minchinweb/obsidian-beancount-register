@@ -51,8 +51,26 @@ export function accountUse(text: string): Map<string, AccountUse> {
 	return usage;
 }
 
+/** Earliest transaction date (YYYY-MM-DD) for each currency posted in the ledger fences of a note. */
+export function currencyUse(text: string): Map<string, string> {
+	const usage = new Map<string, string>();
+	for (const fence of findLedgerFences(text.split(/\r?\n/))) {
+		for (const transaction of parseBlock(fence.body.join('\n')).transactions) {
+			for (const posting of transaction.postings) {
+				if (!posting.currency) continue;
+				const seen = usage.get(posting.currency);
+				if (seen === undefined || transaction.date < seen) usage.set(posting.currency, transaction.date);
+			}
+		}
+	}
+	return usage;
+}
+
 // Groups: date, the space-padded "open" keyword, account, and the rest of the line (currencies, booking method, comments).
 const OPEN_RE = /^(\d{4}-\d{2}-\d{2})(\s+open\s+)(\S+)(.*)$/;
+
+// Groups: date, the space-padded "commodity" keyword, currency, and the rest of the line.
+const COMMODITY_RE = /^(\d{4}-\d{2}-\d{2})(\s+commodity\s+)([A-Z][A-Z0-9'._-]*)(.*)$/;
 
 // The currency list of an open: a currency or comma-separated currencies, before any `;` comment.
 const CURRENCY_LIST_RE = /(^|\s)([A-Z][A-Z0-9'._-]*(?:,[A-Z][A-Z0-9'._-]*)*)(?=\s|$)/;
@@ -106,6 +124,50 @@ export function openedAccounts(accountsText: string): OpenAccount[] {
 	return [...accounts.values()].sort((a, b) => a.account.localeCompare(b.account));
 }
 
+/** Every currency the accounts file knows: declared by a `commodity` or listed on an `open`. Sorted. */
+export function knownCurrencies(accountsText: string): string[] {
+	const currencies = new Set<string>();
+	for (const line of accountsText.split('\n')) {
+		const commodity = COMMODITY_RE.exec(line);
+		if (commodity) currencies.add(commodity[3]);
+		const open = OPEN_RE.exec(line);
+		if (open) declaredCurrencies(open[4]).forEach((currency) => currencies.add(currency));
+	}
+	return [...currencies].sort();
+}
+
+/**
+ * Returns the accounts file with a `commodity` line for every currency used, dated at its first use;
+ * a `commodity` dated after a use is moved back. Returns null when the file needs no change.
+ */
+export function openCommodities(accountsText: string, usage: ReadonlyMap<string, string>): string | null {
+	const lines = accountsText.split('\n');
+	const lineOf = new Map<string, number>();
+	lines.forEach((line, index) => {
+		const match = COMMODITY_RE.exec(line);
+		if (match) lineOf.set(match[3], index);
+	});
+
+	const added: string[] = [];
+	for (const [currency, date] of [...usage].sort(([a], [b]) => a.localeCompare(b))) {
+		const index = lineOf.get(currency);
+		if (index === undefined) {
+			added.push(`${date} commodity ${currency}`);
+			continue;
+		}
+		const match = COMMODITY_RE.exec(lines[index]);
+		if (!match) continue;
+		const earliest = match[1] > date ? date : match[1];
+		lines[index] = `${earliest}${match[2]}${match[3]}${match[4]}`;
+	}
+
+	const edited = lines.join('\n');
+	if (added.length === 0 && edited === accountsText) return null;
+	if (added.length === 0) return edited;
+	const separator = edited.trim() === '' ? '' : edited.replace(/\n*$/, '\n');
+	return `${separator}${added.join('\n')}\n`;
+}
+
 /** Longest list the suggestion popup shows. */
 export const MAX_SUGGESTIONS = 50;
 
@@ -118,22 +180,22 @@ function isSubsequence(haystack: string, needle: string): boolean {
 }
 
 /**
- * Accounts matching a query, best first: names starting with it, then names containing it, then
- * names it is a subsequence of (`exp:fd` finds `Expenses:Food`). Case-insensitive; each group keeps
- * the order it was given in.
+ * Names matching a query, best first: names starting with it, then names containing it, then names
+ * it is a subsequence of (`exp:fd` finds `Expenses:Food`). Case-insensitive; each group keeps the
+ * order it was given in.
  */
-export function rankAccounts(accounts: readonly string[], query: string): string[] {
+export function rankNames(names: readonly string[], query: string): string[] {
 	const needle = query.trim().toLowerCase();
-	if (needle === '') return accounts.slice(0, MAX_SUGGESTIONS);
+	if (needle === '') return names.slice(0, MAX_SUGGESTIONS);
 
 	const prefix: string[] = [];
 	const contains: string[] = [];
 	const subsequence: string[] = [];
-	for (const account of accounts) {
-		const lower = account.toLowerCase();
-		if (lower.startsWith(needle)) prefix.push(account);
-		else if (lower.includes(needle)) contains.push(account);
-		else if (isSubsequence(lower, needle)) subsequence.push(account);
+	for (const name of names) {
+		const lower = name.toLowerCase();
+		if (lower.startsWith(needle)) prefix.push(name);
+		else if (lower.includes(needle)) contains.push(name);
+		else if (isSubsequence(lower, needle)) subsequence.push(name);
 	}
 	return [...prefix, ...contains, ...subsequence].slice(0, MAX_SUGGESTIONS);
 }

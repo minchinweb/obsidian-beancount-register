@@ -5,16 +5,25 @@ import {
 	MAIN_FILE,
 	MAIN_TEMPLATE,
 	accountUse,
+	currencyUse,
+	knownCurrencies,
 	openAccounts,
+	openCommodities,
 	openedAccounts,
 	type OpenAccount,
 } from './ledger';
 
-/** Accounts opened in the ledger's accounts file, for suggestions. Empty until the file exists. */
-export async function readOpenAccounts(vault: Vault, folder: string): Promise<OpenAccount[]> {
+/** What the ledger declares, for suggestions. Empty until the accounts file exists. */
+export interface LedgerNames {
+	accounts: OpenAccount[];
+	currencies: string[];
+}
+
+export async function readLedgerNames(vault: Vault, folder: string): Promise<LedgerNames> {
 	const path = `${folder}/${ACCOUNTS_FILE}`;
-	if (!(await vault.adapter.exists(path))) return [];
-	return openedAccounts(await vault.adapter.read(path));
+	if (!(await vault.adapter.exists(path))) return { accounts: [], currencies: [] };
+	const text = await vault.adapter.read(path);
+	return { accounts: openedAccounts(text), currencies: knownCurrencies(text) };
 }
 
 /** Creates the ledger folder and its base files, if they are missing. */
@@ -36,17 +45,21 @@ export async function ensureLedger(vault: Vault, folder: string): Promise<void> 
 }
 
 /**
- * Makes sure every account used in a note's ledger fences is opened on or before its first use.
+ * Makes sure every account used in a note's ledger fences is opened on or before its first use, and
+ * every currency has a `commodity` line on or before its first use.
  * Does nothing when the note has no transactions, so the ledger is only created once a block exists.
  */
 export async function syncNote(vault: Vault, folder: string, noteText: string): Promise<void> {
 	const usage = accountUse(noteText);
-	if (usage.size === 0) return;
+	const currencies = currencyUse(noteText);
+	if (usage.size === 0 && currencies.size === 0) return;
 
 	await ensureLedger(vault, folder);
 	const path = `${folder}/${ACCOUNTS_FILE}`;
-	const next = openAccounts(await vault.adapter.read(path), usage);
-	if (next !== null) {
+	const text = await vault.adapter.read(path);
+	const withAccounts = openAccounts(text, usage) ?? text;
+	const next = openCommodities(withAccounts, currencies) ?? withAccounts;
+	if (next !== text) {
 		await vault.adapter.write(path, next);
 	}
 }

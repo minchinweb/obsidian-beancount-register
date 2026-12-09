@@ -1,25 +1,34 @@
 import { describe, expect, it } from 'vitest';
-import { accountUse, normalizeFolder, openAccounts, rankAccounts, type AccountUse } from '../src/ledger';
+import {
+	accountUse,
+	currencyUse,
+	knownCurrencies,
+	normalizeFolder,
+	openAccounts,
+	openCommodities,
+	rankNames,
+	type AccountUse,
+} from '../src/ledger';
 
-describe('rankAccounts', () => {
+describe('rankNames', () => {
 	const accounts = ['Expenses:Food', 'Expenses:Travel:Food', 'Assets:Food-Pantry', 'Expenses:Fuel'];
 
 	it('lists names starting with the query first, then names containing it', () => {
 		const mixed = ['Expenses:Travel:Food', 'Food Court', 'Expenses:Food'];
-		expect(rankAccounts(mixed, 'food')).toEqual(['Food Court', 'Expenses:Travel:Food', 'Expenses:Food']);
+		expect(rankNames(mixed, 'food')).toEqual(['Food Court', 'Expenses:Travel:Food', 'Expenses:Food']);
 	});
 
 	it('falls back to subsequence matches', () => {
-		expect(rankAccounts(accounts, 'exp:fd')).toEqual(['Expenses:Food', 'Expenses:Travel:Food']);
+		expect(rankNames(accounts, 'exp:fd')).toEqual(['Expenses:Food', 'Expenses:Travel:Food']);
 	});
 
 	it('returns everything for an empty query', () => {
-		expect(rankAccounts(accounts, '  ')).toEqual(accounts);
+		expect(rankNames(accounts, '  ')).toEqual(accounts);
 	});
 
 	it('caps the list', () => {
 		const many = Array.from({ length: 80 }, (_, i) => `Expenses:Item${i}`);
-		expect(rankAccounts(many, 'expenses')).toHaveLength(50);
+		expect(rankNames(many, 'expenses')).toHaveLength(50);
 	});
 });
 
@@ -185,5 +194,54 @@ describe('openAccounts', () => {
 		expect(openAccounts(text, uses([['Assets:Checking', '2026-01-15', ['EUR']]]))).toBe(
 			'2026-01-15 open Assets:Checking USD,EUR\n'
 		);
+	});
+});
+
+describe('currencyUse', () => {
+	it('finds the earliest date each currency is posted', () => {
+		const note = [
+			'```beancount',
+			'2026-12-02 * "Lunch"',
+			'  Expenses:Food  9.50 CAD',
+			'  Assets:Cash',
+			'2026-12-01 * "Dinner"',
+			'  Expenses:Food  20.00 EUR',
+			'  Assets:Cash  -20.00 EUR',
+			'```',
+		].join('\n');
+		const usage = currencyUse(note);
+		expect(usage.get('CAD')).toBe('2026-12-02');
+		expect(usage.get('EUR')).toBe('2026-12-01');
+		expect(usage.size).toBe(2);
+	});
+});
+
+describe('knownCurrencies', () => {
+	it('lists commodity declarations and currencies on opens, sorted and unique', () => {
+		const text = [
+			'2024-01-01 open Assets:Checking CAD,USD',
+			'2026-12-01 commodity EUR',
+			'2026-12-01 commodity CAD',
+			'; 2020-01-01 commodity JPY',
+		].join('\n');
+		expect(knownCurrencies(text)).toEqual(['CAD', 'EUR', 'USD']);
+	});
+});
+
+describe('openCommodities', () => {
+	it('adds a commodity line for a new currency', () => {
+		expect(openCommodities('2024-01-01 open Assets:Cash\n', new Map([['CAD', '2026-12-01']]))).toBe(
+			'2024-01-01 open Assets:Cash\n2026-12-01 commodity CAD\n'
+		);
+	});
+
+	it('moves a commodity date back to the first use', () => {
+		expect(openCommodities('2026-06-01 commodity CAD\n', new Map([['CAD', '2026-01-15']]))).toBe(
+			'2026-01-15 commodity CAD\n'
+		);
+	});
+
+	it('leaves a commodity that is early enough alone', () => {
+		expect(openCommodities('2024-01-01 commodity CAD\n', new Map([['CAD', '2026-12-01']]))).toBeNull();
 	});
 });
