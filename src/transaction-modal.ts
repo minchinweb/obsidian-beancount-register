@@ -41,6 +41,19 @@ interface PostingRow {
 	suggests: NameSuggest[];
 }
 
+/**
+ * Scrolls the nearest scrolling ancestor so `target` is clear of the on-screen keyboard.
+ * The visible area is the visual viewport, which shrinks when the keyboard opens.
+ */
+function keepAboveKeyboard(target: HTMLElement): void {
+	const visibleBottom = window.visualViewport ? window.visualViewport.offsetTop + window.visualViewport.height : window.innerHeight;
+	const overlap = target.getBoundingClientRect().bottom - (visibleBottom - 16);
+	if (overlap <= 0) return;
+	let scroller: HTMLElement | null = target.parentElement;
+	while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+	if (scroller) scroller.scrollTop += overlap;
+}
+
 /** Today's date in the local calendar, as YYYY-MM-DD. */
 function today(): string {
 	const now = new Date();
@@ -61,6 +74,7 @@ export class TransactionModal extends Modal {
 	private payeeInput!: HTMLInputElement;
 	private narrationInput!: HTMLInputElement;
 	private errorEl!: HTMLElement;
+	private onViewportResize: (() => void) | null = null;
 
 	constructor(
 		app: App,
@@ -77,12 +91,18 @@ export class TransactionModal extends Modal {
 		const { contentEl } = this;
 		contentEl.empty();
 		contentEl.addClass('bc-transaction-form');
-		// On mobile the keyboard covers the focused field. Scroll it into view once the keyboard has opened.
+		// On mobile the keyboard covers the focused field. Scroll it above the keyboard, and again when the keyboard opens or resizes.
+		let focused: HTMLElement | null = null;
+		const reveal = () => {
+			if (focused) keepAboveKeyboard(focused);
+		};
 		contentEl.addEventListener('focusin', (event) => {
-			const target = event.target;
-			if (!(target instanceof HTMLElement)) return;
-			window.setTimeout(() => target.scrollIntoView({ block: 'center' }), 300);
+			focused = event.target instanceof HTMLElement ? event.target : null;
+			window.setTimeout(reveal, 100);
+			window.setTimeout(reveal, 500);
 		});
+		this.onViewportResize = reveal;
+		window.visualViewport?.addEventListener('resize', reveal);
 		this.setTitle('Add transaction');
 
 		const header = contentEl.createDiv({ cls: 'bc-form-row' });
@@ -112,6 +132,7 @@ export class TransactionModal extends Modal {
 	}
 
 	onClose(): void {
+		if (this.onViewportResize) window.visualViewport?.removeEventListener('resize', this.onViewportResize);
 		for (const row of this.rows) for (const suggest of row.suggests) suggest.close();
 		this.rows.length = 0;
 		this.contentEl.empty();

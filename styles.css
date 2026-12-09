@@ -125,6 +125,11 @@
 	min-width: 0;
 }
 
+/* On mobile, leave room below the last row so it can scroll above the keyboard. */
+.is-mobile .bc-transaction-form {
+	padding-bottom: 40vh;
+}
+
 .bc-form-row {
 	display: flex;
 	gap: 8px;
