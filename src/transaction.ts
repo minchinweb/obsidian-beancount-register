@@ -33,6 +33,11 @@ const CURRENCY_RE = /^[A-Z][A-Z0-9'._-]*$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const CLOSING_FENCE_RE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
 
+/** Postings with nothing typed in them are left out. A row with only some fields filled in is kept. */
+export function dropBlankPostings(postings: PostingDraft[]): PostingDraft[] {
+	return postings.filter((posting) => [posting.account, posting.amount, posting.currency].some((field) => field.trim() !== ''));
+}
+
 /** Problems that would stop the transaction from being valid Beancount. Empty when it is valid. */
 export function validateTransaction(draft: TransactionDraft): string[] {
 	const errors: string[] = [];
@@ -41,9 +46,6 @@ export function validateTransaction(draft: TransactionDraft): string[] {
 	const parsed = new Date(`${draft.date}T00:00:00Z`);
 	if (!DATE_RE.test(draft.date) || Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== draft.date) {
 		errors.push('The date must be a real date.');
-	}
-	if (draft.narration.trim() === '') {
-		errors.push('Add a narration.');
 	}
 	if (draft.postings.length < 2) {
 		errors.push('A transaction needs at least two postings.');
@@ -102,9 +104,11 @@ function quote(text: string): string {
 
 /** The transaction as Beancount text, without indentation. Assumes the draft is valid. */
 export function formatTransaction(draft: TransactionDraft): string {
-	const header = [draft.date, draft.flag, draft.payee.trim() === '' ? '' : quote(draft.payee.trim()), quote(draft.narration.trim())]
-		.filter((part) => part !== '')
-		.join(' ');
+	// Beancount reads a lone string as the narration, so a payee with no narration needs an empty one after it.
+	const payee = draft.payee.trim();
+	const narration = draft.narration.trim();
+	const strings = payee === '' ? (narration === '' ? [] : [quote(narration)]) : [quote(payee), quote(narration)];
+	const header = [draft.date, draft.flag, ...strings].join(' ');
 
 	const postings = draft.postings.map((posting) => ({
 		account: posting.account.trim(),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatTransaction, planInsertion, validateTransaction, type TransactionDraft } from '../src/transaction';
+import { dropBlankPostings, formatTransaction, planInsertion, validateTransaction, type TransactionDraft } from '../src/transaction';
 import { openedAccounts } from '../src/ledger';
 
 function draft(overrides: Partial<TransactionDraft> = {}): TransactionDraft {
@@ -84,14 +84,30 @@ describe('validateTransaction', () => {
 		expect(errors).toContain('Add a currency for 5 (for example USD).');
 	});
 
-	it('requires a narration and at least two postings', () => {
-		const errors = validateTransaction(draft({ narration: '  ', postings: [] }));
-		expect(errors).toContain('Add a narration.');
-		expect(errors).toContain('A transaction needs at least two postings.');
+	it('does not require a narration', () => {
+		expect(validateTransaction(draft({ narration: '  ' }))).toEqual([]);
+	});
+
+	it('requires at least two postings', () => {
+		expect(validateTransaction(draft({ postings: [] }))).toContain('A transaction needs at least two postings.');
 	});
 
 	it('rejects a date that is not real', () => {
 		expect(validateTransaction(draft({ date: '2026-02-30' }))).toContain('The date must be a real date.');
+	});
+});
+
+describe('dropBlankPostings', () => {
+	it('keeps rows with any field filled in and drops fully blank rows', () => {
+		const kept = dropBlankPostings([
+			{ account: '', amount: '', currency: '' },
+			{ account: 'Assets:Checking', amount: '', currency: '' },
+			{ account: '', amount: '', currency: 'CAD' },
+		]);
+		expect(kept).toEqual([
+			{ account: 'Assets:Checking', amount: '', currency: '' },
+			{ account: '', amount: '', currency: 'CAD' },
+		]);
 	});
 });
 
@@ -100,6 +116,21 @@ describe('formatTransaction', () => {
 		expect(formatTransaction(draft())).toBe(
 			['2026-12-09 * "Groceries" "Weekly shop"', '  Expenses:Food    54.20 USD', '  Assets:Checking'].join('\n')
 		);
+	});
+
+	it('leaves out the narration when there is none', () => {
+		expect(formatTransaction(draft({ payee: 'Groceries', narration: 'Weekly shop' })).split('\n')[0]).toBe(
+			'2026-12-09 * "Groceries" "Weekly shop"'
+		);
+		expect(formatTransaction(draft({ payee: '', narration: ' ' })).split('\n')[0]).toBe('2026-12-09 *');
+	});
+
+	it('keeps a payee with no narration by writing an empty narration after it', () => {
+		expect(formatTransaction(draft({ narration: '' })).split('\n')[0]).toBe('2026-12-09 * "Groceries" ""');
+	});
+
+	it('writes no strings when there is neither payee nor narration', () => {
+		expect(formatTransaction(draft({ payee: '', narration: '' })).split('\n')[0]).toBe('2026-12-09 *');
 	});
 
 	it('leaves out the payee when there is none', () => {

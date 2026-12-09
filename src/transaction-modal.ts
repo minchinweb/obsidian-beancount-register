@@ -1,7 +1,7 @@
 import { AbstractInputSuggest, App, Modal } from 'obsidian';
 import { rankNames, type OpenAccount } from './ledger';
 import type { LedgerNames } from './ledger-sync';
-import { formatTransaction, validateTransaction, type PostingDraft, type TransactionDraft } from './transaction';
+import { dropBlankPostings, formatTransaction, validateTransaction, type PostingDraft, type TransactionDraft } from './transaction';
 
 /**
  * Suggests names from a list as the user types. Any other text is still allowed.
@@ -138,11 +138,11 @@ export class TransactionModal extends Modal {
 	}
 
 	private readDraft(): TransactionDraft {
-		const postings: PostingDraft[] = this.rows.map((entry) => ({
+		const postings: PostingDraft[] = dropBlankPostings(this.rows.map((entry) => ({
 			account: entry.account.value,
 			amount: entry.amount.value,
 			currency: entry.currency.value,
-		}));
+		})));
 		return {
 			date: this.dateInput.value,
 			flag: this.flagInput.value === '!' ? '!' : '*',
