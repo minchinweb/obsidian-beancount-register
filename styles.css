@@ -125,6 +125,11 @@
 	min-width: 0;
 }
 
+/* Keep each field and button at its own height when the form is taller than the modal. */
+.bc-transaction-form > * {
+	flex-shrink: 0;
+}
+
 /* On mobile, leave room below the last row so it can scroll above the keyboard. */
 .is-mobile .bc-transaction-form {
 	padding-bottom: 40vh;
